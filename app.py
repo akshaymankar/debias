@@ -1,4 +1,4 @@
-"""Bias Reader: paste an article link, get it back annotated for biased language.
+"""DEbias: paste an article link, get it back annotated for biased language.
 
 Flask app. Fetches the page, extracts the article text, sends it to the
 Thaura API, and renders it marked up like a proof sheet: passages whose
@@ -38,7 +38,7 @@ REQUEST_TIMEOUT = 25
 API_TIMEOUT = 180
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; BiasReader/1.0; +local media-literacy tool)"
+    "User-Agent": "Mozilla/5.0 (compatible; DEbias/1.0; +local media-literacy tool)"
 }
 
 CATEGORIES = [

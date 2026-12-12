@@ -1,5 +1,5 @@
 {
-  description = "Bias Reader: paste an article link, get it back annotated for biased language";
+  description = "DEbias: paste an article link, get it back annotated for biased language";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
@@ -52,7 +52,7 @@
           default = pkgs.mkShell {
             packages = [ (pythonEnvFor pkgs) ];
             shellHook = ''
-              echo "Bias Reader dev shell"
+              echo "DEbias dev shell"
               echo "  python app.py          run the dev server (debug on)"
               echo "  Needs THAURA_API_KEY: export it, or put it in .env next to app.py."
             '';

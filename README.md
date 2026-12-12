@@ -1,4 +1,4 @@
-# Bias Reader
+# DEbias
 
 Paste a link to a news article. The app fetches the page, extracts the
 article's title and text, sends it to the Thaura API, and returns the article

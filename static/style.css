@@ -1,4 +1,4 @@
-/* Bias Reader: a proof-sheet look. Cool paper, ink text, editor's red pen,
+/* DEbias: a proof-sheet look. Cool paper, ink text, editor's red pen,
    pale highlighter marks. Serif for the article, sans for the chrome. */
 
 :root {
@@ -37,6 +37,8 @@ body {
   margin: 0 0 0.5rem;
   letter-spacing: -0.01em;
 }
+
+.masthead h1 .de { color: var(--pen); }
 
 .tagline {
   color: var(--ink-soft);
