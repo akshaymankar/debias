@@ -14,10 +14,40 @@
     <p class="origin">Original: <a href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ url }}</a></p>
   </header>
 
-  <main class="reading">
-    <article class="article" aria-label="Article text">
+  <main class="proof">
+    <article class="article" aria-label="Annotated article">
       {{ article_html }}
     </article>
+
+    <aside class="notes" aria-label="Annotations">
+      <h2>Annotations</h2>
+      {% for note in notes %}
+      <div class="note" id="note-{{ note.number - 1 }}">
+        <p class="note-head"><span class="note-num">{{ note.number }}</span> {{ note.category }}</p>
+        <p class="note-why">{{ note.explanation }}</p>
+        {% if note.neutral %}
+        <p class="note-fix">Neutral phrasing: <em>{{ note.neutral }}</em></p>
+        {% endif %}
+      </div>
+      {% else %}
+      <p class="none">No biased language was flagged in this article.</p>
+      {% endfor %}
+    </aside>
   </main>
+
+  <script>
+    // Clicking a highlight brings its note into view and flashes it.
+    document.querySelectorAll(".hl").forEach(function (mark) {
+      mark.addEventListener("click", function () {
+        var note = document.getElementById(mark.dataset.note);
+        if (note) {
+          note.scrollIntoView({ behavior: "smooth", block: "center" });
+          note.classList.remove("flash");
+          void note.offsetWidth;
+          note.classList.add("flash");
+        }
+      });
+    });
+  </script>
 </body>
 </html>

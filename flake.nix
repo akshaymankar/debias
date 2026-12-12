@@ -24,6 +24,7 @@
             requests
             beautifulsoup4
             trafilatura
+            openai
             python-dotenv
           ]
         );

@@ -1,12 +1,14 @@
-"""Bias Reader: paste an article link, get the article back in a clean reading view.
+"""Bias Reader: paste an article link, get it back annotated for biased language.
 
-Flask app. Fetches the page, extracts the article text and title, and
-redisplay it. (Annotation of biased language via the Thaura API is planned
-as a next step; the layout already reserves the margin column for it.)
+Flask app. Fetches the page, extracts the article text, sends it to the
+Thaura API, and renders it marked up like a proof sheet: passages whose
+wording carries bias are highlighted, numbered, and explained in the margin.
 """
 
 import ipaddress
+import json
 import os
+import re
 import socket
 from html import escape
 from urllib.parse import urlparse
@@ -16,6 +18,7 @@ import trafilatura
 from dotenv import load_dotenv
 from flask import Flask, render_template, request
 from markupsafe import Markup
+from openai import OpenAI
 
 load_dotenv()
 # When run from an installed wrapper, also look for .env next to app.py.
@@ -23,10 +26,56 @@ load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 MAX_ARTICLE_CHARS = 20_000
 REQUEST_TIMEOUT = 25
+API_TIMEOUT = 180
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; BiasReader/1.0; +local media-literacy tool)"
 }
+
+CATEGORIES = [
+    "Loaded language",
+    "Obscured agency",
+    "Euphemism",
+    "Unverified claim",
+    "Dehumanization",
+    "False balance",
+    "Framing by omission",
+    "Other",
+]
+
+SYSTEM_PROMPT = f"""You are a careful media-literacy editor. You receive the text of a news article.
+Your job: find the language that brings bias into the article, wherever that bias points and against whichever party.
+
+Flag these kinds of bias:
+- Loaded or emotive terms instead of neutral description
+- Passive voice or agentless wording that obscures who did what ("lives were lost", "clashes erupted")
+- Euphemisms that soften violence or policy ("collateral damage", "targeted operation")
+- Unverified or single-source claims stated as plain fact
+- Dehumanizing or collective-blaming language about any people
+- False balance: presenting a documented finding and its denial as equally weighted
+- Framing by omission: wording that erases context the sentence needs
+
+Flag bias in every direction; do not decline to flag language because of which side it favors.
+For each flagged passage give the category (choose from: {", ".join(CATEGORIES)}), a short
+explanation of why the wording is biased, and a neutral alternative phrasing.
+
+Return ONLY a JSON object of this shape:
+{{
+  "title": "the article's title, or an empty string if unknown",
+  "segments": [
+    {{"text": "exact copy of a piece of the article text",
+      "note": {{"category": "one of the categories", "explanation": "...", "neutral": "..."}}}},
+    {{"text": "exact copy of the next piece", "note": null}}
+  ]
+}}
+
+Rules:
+- Concatenating the segments' text must reproduce the article text in full, word for word.
+- Split the text only where an annotation attaches; keep unannotated passages as larger segments.
+- Where possible, attach the note to the smallest phrase that carries the bias, splitting the
+  sentence around it.
+- Do not add commentary, do not summarize, do not change any words.
+"""
 
 app = Flask(__name__)
 
@@ -74,13 +123,85 @@ def fetch_article(url):
     return {"title": title, "text": text.strip()[:MAX_ARTICLE_CHARS]}
 
 
-def render_article(text):
-    """Build the article HTML: one paragraph per block of the extracted text."""
+def annotate(text):
+    """Send the article to the Thaura API and parse the annotated segments."""
+    client = OpenAI(
+        api_key=os.environ["THAURA_API_KEY"],
+        base_url="https://backend.thaura.ai/v1",
+        timeout=API_TIMEOUT,
+    )
+    response = client.chat.completions.create(
+        model="thaura",
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": text},
+        ],
+        response_format={"type": "json_object"},
+    )
+    return parse_annotation(response.choices[0].message.content)
+
+
+def parse_annotation(raw):
+    """Parse the model's JSON, tolerating a code fence around it."""
+    raw = raw.strip()
+    fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", raw, re.DOTALL)
+    if fence:
+        raw = fence.group(1)
+    data = json.loads(raw)
+    segments = []
+    for seg in data.get("segments", []):
+        piece = (seg.get("text") or "").strip()
+        if not piece:
+            continue
+        note = seg.get("note")
+        if note and (note.get("explanation") or note.get("neutral")):
+            segments.append(
+                {
+                    "text": piece,
+                    "note": {
+                        "category": note.get("category") or "Other",
+                        "explanation": note.get("explanation") or "",
+                        "neutral": note.get("neutral") or "",
+                    },
+                }
+            )
+        else:
+            segments.append({"text": piece, "note": None})
+    if not segments:
+        raise ValueError("The model returned no usable annotations.")
+    return {"title": (data.get("title") or "").strip(), "segments": segments}
+
+
+def render_annotated(segments):
+    """Build the article HTML: paragraphs of text, flagged passages marked."""
     parts = []
-    for block in text.split("\n\n"):
-        block = escape(block).replace("\n", " ").strip()
-        if block:
-            parts.append(f"<p>{block}</p>")
+    open_paragraph = False
+
+    def close_paragraph():
+        nonlocal open_paragraph
+        if open_paragraph:
+            parts.append("</p>")
+            open_paragraph = False
+
+    for index, seg in enumerate(segments):
+        pieces = [p for p in seg["text"].split("\n\n") if p.strip()]
+        for piece_index, piece in enumerate(pieces):
+            if piece_index > 0:
+                close_paragraph()
+            piece = escape(piece).replace("\n", " ").strip()
+            if not piece:
+                continue
+            if not open_paragraph:
+                parts.append("<p>")
+                open_paragraph = True
+            if seg["note"]:
+                parts.append(
+                    f'<mark class="hl" data-note="note-{index}">{piece}'
+                    f"<sup>{index + 1}</sup></mark> "
+                )
+            else:
+                parts.append(piece + " ")
+    close_paragraph()
     return Markup("".join(parts))
 
 
@@ -112,11 +233,37 @@ def read_route():
             url=url,
         )
 
+    try:
+        result = annotate(article["text"])
+    except KeyError:
+        return render_template(
+            "index.html",
+            error="No API key found. Export THAURA_API_KEY, or put it in a .env file next to app.py (see README).",
+            url=url,
+        )
+    except ValueError as exc:
+        return render_template("index.html", error=str(exc), url=url)
+    except Exception as exc:  # API errors, JSON errors
+        message = str(getattr(exc, "message", "") or exc)
+        if "401" in message or "invalid api key" in message.lower():
+            message = "The API key was rejected. Check THAURA_API_KEY."
+        elif "402" in message or "balance" in message.lower():
+            message = "The API balance is too low. Add credit in your account menu under API."
+        elif "429" in message:
+            message = "Rate limit reached. Wait a moment and try again."
+        return render_template("index.html", error=f"Annotation failed: {message}", url=url)
+
+    notes = [
+        {"number": i + 1, **seg["note"]}
+        for i, seg in enumerate(result["segments"])
+        if seg["note"]
+    ]
     return render_template(
         "result.html",
-        title=article["title"] or "Untitled article",
+        title=result["title"] or article["title"] or "Untitled article",
         domain=urlparse(url).netloc,
-        article_html=render_article(article["text"]),
+        article_html=render_annotated(result["segments"]),
+        notes=notes,
         url=url,
     )
 

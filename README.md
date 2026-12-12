@@ -1,15 +1,13 @@
 # Bias Reader
 
 Paste a link to a news article. The app fetches the page, extracts the
-article's title and text, and redisplay it in a clean reading view.
+article's title and text, sends it to the Thaura API, and returns the article
+marked up like a proof sheet: passages whose wording carries bias are
+highlighted, numbered, and explained in the margin, with a neutral rephrasing
+suggested for each.
 
-Built for reading coverage of Palestine critically. Flagging of biased
-language (loaded terms, obscured agency, euphemism, unverified claims,
-dehumanization, false balance, framing by omission) is the next step: the
-plan is to send the extracted text to the Thaura API and render the article
-marked up like a proof sheet, with the margin column already reserved in the
-design. That step needs an API key with credit (account menu → API); until
-then the app is fetch, extract, redisplay.
+Built for reading coverage of Palestine critically, but it flags biased
+language in whichever direction it points.
 
 ## Setup
 
@@ -20,9 +18,21 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Open http://127.0.0.1:5000 in your browser. No API key is needed for what the
-app does now. `PORT` changes the port; `FLASK_DEBUG=1` turns on the debug
-reloader.
+Open http://127.0.0.1:5000 in your browser. `PORT` changes the port;
+`FLASK_DEBUG=1` turns on the debug reloader.
+
+## API key
+
+1. In Thaura, open the account menu (your name at the bottom of the sidebar) → **API**.
+2. **Create API key**, and **Add credit** (the API is prepaid).
+3. Put the key in `.env` next to `app.py` as `THAURA_API_KEY=...` (direnv
+   users: the `.envrc` loads the flake, the app loads the `.env` itself), or
+   export it in the shell.
+
+The app calls `https://backend.thaura.ai/v1` with the model `thaura`, using
+JSON mode so the annotations come back as structured data. Pricing is
+$0.50 per million input tokens and $2.00 per million output tokens; a long
+article annotated end to end costs a fraction of a cent.
 
 ## Nix
 
@@ -43,8 +53,15 @@ leaks into the store.
 
 - `app.py` fetches the URL (with a guard against private/internal addresses,
   so the tool can't be pointed at your network), extracts the article text
-  and title with trafilatura, and renders the text as paragraphs.
-- Articles are truncated at 20,000 characters.
+  and title with trafilatura, and sends the text to the model with a system
+  prompt defining the bias categories: loaded language, obscured agency,
+  euphemism, unverified claims, dehumanization, false balance, and framing
+  by omission.
+- The model returns the article back as segments, copying the text exactly
+  and attaching a note (category, explanation, neutral alternative) where
+  bias attaches. The page renders the segments, highlighting the noted ones;
+  clicking a highlight jumps to its margin note.
+- Articles are truncated at 20,000 characters before being sent.
 
 ## Notes and limits
 

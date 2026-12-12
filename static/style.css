@@ -166,10 +166,18 @@ body {
 
 .result-head .origin a { color: inherit; }
 
-.reading {
-  max-width: 720px;
+.proof {
+  max-width: 1080px;
   margin: 0 auto;
   padding: 0 1.25rem 4rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 3rem;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .proof { grid-template-columns: 1fr; gap: 2rem; }
 }
 
 .article {
