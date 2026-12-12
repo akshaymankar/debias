@@ -1,0 +1,246 @@
+/* Bias Reader: a proof-sheet look. Cool paper, ink text, editor's red pen,
+   pale highlighter marks. Serif for the article, sans for the chrome. */
+
+:root {
+  --paper: #f1f2ef;
+  --ink: #1b1d1a;
+  --ink-soft: #5c615b;
+  --pen: #a32a22;          /* the editor's red pen */
+  --highlighter: #f4e5a6;  /* pale marker yellow */
+  --line: #d8dad4;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: Charter, "Iowan Old Style", Georgia, serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  line-height: 1.5;
+}
+
+/* ---------- landing page ---------- */
+
+.home {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 4rem 1.25rem 3rem;
+}
+
+.masthead h1 {
+  font-family: var(--serif);
+  font-size: 2.6rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+  letter-spacing: -0.01em;
+}
+
+.tagline {
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+  margin: 0 0 2.5rem;
+  max-width: 34em;
+}
+
+.paste-label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  margin-bottom: 0.4rem;
+}
+
+.paste-row {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.paste-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.75rem 0.9rem;
+  font-size: 1rem;
+  font-family: var(--sans);
+  border: 1px solid var(--line);
+  border-bottom: 2px solid var(--ink);
+  background: #fff;
+  border-radius: 2px;
+}
+
+.paste-row input:focus-visible {
+  outline: 2px solid var(--pen);
+  outline-offset: 2px;
+}
+
+.paste-row button {
+  padding: 0.75rem 1.2rem;
+  font-size: 1rem;
+  font-family: var(--sans);
+  font-weight: 600;
+  color: #fff;
+  background: var(--ink);
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.paste-row button:hover { background: var(--pen); }
+
+.error {
+  margin: 0.9rem 0 0;
+  color: var(--pen);
+  font-size: 0.95rem;
+}
+
+.how {
+  margin-top: 3rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1.5rem;
+}
+
+.how h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 0.75rem;
+}
+
+.how ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.95rem;
+}
+
+.how li {
+  padding: 0.3rem 0;
+  border-bottom: 1px dotted var(--line);
+}
+
+.caveat {
+  margin-top: 1.25rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  max-width: 36em;
+}
+
+/* ---------- result page ---------- */
+
+.result-head {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 1rem;
+}
+
+.back {
+  font-size: 0.9rem;
+  color: var(--pen);
+  text-decoration: none;
+}
+
+.back:hover { text-decoration: underline; }
+
+.result-head .source {
+  margin: 1rem 0 0.2rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  text-transform: none;
+}
+
+.result-head h1 {
+  font-family: var(--serif);
+  font-size: 1.9rem;
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0 0 0.5rem;
+  max-width: 28em;
+}
+
+.result-head .origin {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.result-head .origin a { color: inherit; }
+
+.reading {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 1.25rem 4rem;
+}
+
+.article {
+  font-family: var(--serif);
+  font-size: 1.12rem;
+  line-height: 1.75;
+}
+
+.article p { margin: 0 0 1.1em; }
+
+mark.hl {
+  background: var(--highlighter);
+  color: inherit;
+  padding: 0.05em 0.1em;
+  cursor: pointer;
+  border-bottom: 2px solid var(--pen);
+}
+
+mark.hl:hover { background: #ecd87e; }
+
+mark.hl sup {
+  font-family: var(--sans);
+  font-size: 0.62em;
+  font-weight: 700;
+  color: var(--pen);
+  margin-left: 0.15em;
+}
+
+.notes h2 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 0 0 0.9rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--ink);
+}
+
+.note {
+  border-left: 3px solid var(--pen);
+  padding: 0.15rem 0 0.15rem 0.9rem;
+  margin-bottom: 1.1rem;
+  font-size: 0.9rem;
+}
+
+.note-head {
+  margin: 0 0 0.3rem;
+  font-weight: 600;
+}
+
+.note-num {
+  display: inline-block;
+  min-width: 1.4em;
+  color: var(--pen);
+  font-weight: 700;
+}
+
+.note-why { margin: 0 0 0.3rem; color: var(--ink); }
+
+.note-fix { margin: 0; color: var(--ink-soft); }
+
+.note.flash { animation: flash 1.2s ease-out; }
+
+@keyframes flash {
+  0% { background: var(--highlighter); }
+  100% { background: transparent; }
+}
+
+.none {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note.flash { animation: none; }
+}

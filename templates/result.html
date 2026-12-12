@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} — Bias Reader</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="page-result">
+  <header class="result-head">
+    <a class="back" href="/">&larr; Another article</a>
+    <p class="source">{{ domain }}</p>
+    <h1>{{ title }}</h1>
+    <p class="origin">Original: <a href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ url }}</a></p>
+  </header>
+
+  <main class="reading">
+    <article class="article" aria-label="Article text">
+      {{ article_html }}
+    </article>
+  </main>
+</body>
+</html>
