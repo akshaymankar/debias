@@ -10,7 +10,7 @@
   <header class="result-head">
     <a class="back" href="/">&larr; Another article</a>
     <p class="source">{{ domain }}</p>
-    <h1>{{ title }}</h1>
+    <h1>{% if headline_html %}{{ headline_html }}{% else %}{{ title }}{% endif %}</h1>
     <p class="origin">Original: <a href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ url }}</a></p>
   </header>
 

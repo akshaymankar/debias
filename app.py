@@ -54,7 +54,9 @@ CATEGORIES = [
     "Other",
 ]
 
-SYSTEM_PROMPT = f"""You are a careful media-literacy editor. You receive the text of a news article.
+SYSTEM_PROMPT = f"""You are a careful media-literacy editor. You receive a news article:
+its headline on the first line (when the headline is known), then a blank line,
+then the body text.
 Your job: find the language that brings bias into the article, wherever that bias points and against whichever party.
 
 Flag these kinds of bias:
@@ -67,6 +69,7 @@ Flag these kinds of bias:
 - Framing by omission: wording that erases context the sentence needs
 
 Flag bias in every direction; do not decline to flag language because of which side it favors.
+The headline can carry bias too; flag it like any other passage.
 For each flagged passage give the category (choose from: {", ".join(CATEGORIES)}), a short
 explanation of why the wording is biased, and a neutral alternative phrasing.
 
@@ -74,14 +77,15 @@ Return ONLY a JSON object of this shape:
 {{
   "title": "the article's title, or an empty string if unknown",
   "segments": [
-    {{"text": "exact copy of a piece of the article text",
+    {{"text": "exact copy of a piece of the article (headline and body)",
       "note": {{"category": "one of the categories", "explanation": "...", "neutral": "..."}}}},
     {{"text": "exact copy of the next piece", "note": null}}
   ]
 }}
 
 Rules:
-- Concatenating the segments' text must reproduce the article text in full, word for word.
+- Concatenating the segments' text must reproduce the article in full, word for word:
+  the headline, then the body. (The blank line between them may be left out.)
 - Split the text only where an annotation attaches; keep unannotated passages as larger segments.
 - Where possible, attach the note to the smallest phrase that carries the bias, splitting the
   sentence around it.
@@ -140,24 +144,27 @@ def fetch_article(url):
     return {"title": title, "text": text.strip()[:MAX_ARTICLE_CHARS]}
 
 
-def annotate(text):
+def annotate(text, title=""):
     """Send the article to the Thaura API and parse the annotated segments.
 
-    Streams the answer: a long annotated article can take a while, and a
-    non-streaming request that waits too long is cut off by the gateway (504).
+    The headline goes in ahead of the body so the model can annotate it too;
+    split_headline cuts it back out of the returned segments. Streams the
+    answer: a long annotated article can take a while, and a non-streaming
+    request that waits too long is cut off by the gateway (504).
     """
     client = OpenAI(
         api_key=os.environ["THAURA_API_KEY"],
         base_url="https://backend.thaura.ai/v1",
         timeout=API_TIMEOUT,
     )
-    log.info("Sending %d chars to the Thaura API", len(text))
+    content = f"{title.strip()}\n\n{text}" if title.strip() else text
+    log.info("Sending %d chars to the Thaura API", len(content))
     started = time.perf_counter()
     stream = client.chat.completions.create(
         model="thaura",
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": text},
+            {"role": "user", "content": content},
         ],
         response_format={"type": "json_object"},
         stream=True,
@@ -216,8 +223,52 @@ def parse_annotation(raw):
     return {"title": (data.get("title") or "").strip(), "segments": segments}
 
 
-def render_annotated(segments):
-    """Build the article HTML: paragraphs of text, flagged passages marked."""
+def split_headline(segments, title):
+    """Cut the headline back out of the annotated segments.
+
+    The model received the headline, a blank line, then the body, and copies
+    its input exactly, so the segments start with the headline. Returns
+    (headline_segments, body_segments). When the headline can't be found in
+    the segments (no title, an older cache entry, or the model paraphrased),
+    everything is returned as body and the headline renders unannotated.
+    """
+    title = (title or "").strip()
+    if not title:
+        return [], segments
+    joined = "".join(seg["text"] for seg in segments)
+    stripped = joined.lstrip()
+    if not stripped.startswith(title):
+        log.info("Headline not found in annotated segments; rendering it plain")
+        return [], segments
+    end = len(joined) - len(stripped) + len(title)
+    headline, body = [], []
+    cursor = 0
+    for seg in segments:
+        start, stop = cursor, cursor + len(seg["text"])
+        cursor = stop
+        if stop <= end:
+            headline.append(seg)
+        elif start >= end:
+            body.append(seg)
+        else:
+            cut = end - start
+            head_text = seg["text"][:cut]
+            body_text = seg["text"][cut:].lstrip()
+            if head_text.strip():
+                headline.append({"text": head_text, "note": seg["note"]})
+            if body_text:
+                body.append({"text": body_text, "note": seg["note"]})
+    return headline, body
+
+
+def render_annotated(segments, inline=False):
+    """Build the article HTML: paragraphs of text, flagged passages marked.
+
+    Note numbers come from each note's "number" key, assigned by
+    render_result so numbering runs continuously across headline and body.
+    With inline=True the pieces are returned without paragraph wrapping,
+    for rendering the headline inside its <h1>.
+    """
     parts = []
     open_paragraph = False
 
@@ -227,7 +278,7 @@ def render_annotated(segments):
             parts.append("</p>")
             open_paragraph = False
 
-    for index, seg in enumerate(segments):
+    for seg in segments:
         pieces = [p for p in seg["text"].split("\n\n") if p.strip()]
         for piece_index, piece in enumerate(pieces):
             if piece_index > 0:
@@ -235,13 +286,14 @@ def render_annotated(segments):
             piece = escape(piece).replace("\n", " ").strip()
             if not piece:
                 continue
-            if not open_paragraph:
+            if not inline and not open_paragraph:
                 parts.append("<p>")
                 open_paragraph = True
             if seg["note"]:
+                number = seg["note"]["number"]
                 parts.append(
-                    f'<mark class="hl" data-note="note-{index}">{piece}'
-                    f"<sup>{index + 1}</sup></mark> "
+                    f'<mark class="hl" data-note="note-{number - 1}">{piece}'
+                    f"<sup>{number}</sup></mark> "
                 )
             else:
                 parts.append(piece + " ")
@@ -255,18 +307,35 @@ def index():
 
 
 def render_result(url, title, segments):
-    """Render the proof-sheet page from annotation segments."""
-    notes = [
-        {"number": i + 1, **seg["note"]}
-        for i, seg in enumerate(segments)
-        if seg["note"]
-    ]
-    log.info("Rendered %d segments, %d notes", len(segments), len(notes))
+    """Render the proof-sheet page from annotation segments.
+
+    The headline segments render annotated inside the <h1>; note numbers run
+    continuously from the headline into the body.
+    """
+    title = (title or "").strip()
+    headline_segments, body_segments = split_headline(segments, title)
+    numbered = headline_segments + body_segments
+    # Notes are numbered sequentially (no gaps for unannotated segments),
+    # running from the headline into the body.
+    notes = []
+    for seg in numbered:
+        if seg["note"]:
+            seg["note"]["number"] = len(notes) + 1
+            notes.append({"number": len(notes) + 1, **seg["note"]})
+    log.info(
+        "Rendered %d segments (%d in headline), %d notes",
+        len(numbered), len(headline_segments), len(notes),
+    )
     return render_template(
         "result.html",
         title=title or "Untitled article",
+        headline_html=(
+            render_annotated(headline_segments, inline=True)
+            if headline_segments
+            else None
+        ),
         domain=urlparse(url).netloc,
-        article_html=render_annotated(segments),
+        article_html=render_annotated(body_segments),
         notes=notes,
         url=url,
     )
@@ -308,7 +377,7 @@ def read_route():
         )
 
     try:
-        result = annotate(article["text"])
+        result = annotate(article["text"], article["title"])
     except KeyError:
         log.warning("No API key configured")
         return render_template(
@@ -330,8 +399,11 @@ def read_route():
         log.error("Annotation failed for %s: %s", url, message)
         return render_template("index.html", error=f"Annotation failed: {message}", url=url)
 
-    cache.store(url, result)
-    return render_result(url, result["title"] or article["title"], result["segments"])
+    # The cached entry keeps the title the headline was split against, so a
+    # cached page renders its annotated headline too.
+    display_title = article["title"] or result["title"]
+    cache.store(url, {"title": display_title, "segments": result["segments"]})
+    return render_result(url, display_title, result["segments"])
 
 
 if __name__ == "__main__":

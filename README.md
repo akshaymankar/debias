@@ -57,10 +57,12 @@ leaks into the store.
   prompt defining the bias categories: loaded language, obscured agency,
   euphemism, unverified claims, dehumanization, false balance, and framing
   by omission.
-- The model returns the article back as segments, copying the text exactly
-  and attaching a note (category, explanation, neutral alternative) where
-  bias attaches. The page renders the segments, highlighting the noted ones;
-  clicking a highlight jumps to its margin note.
+- The model receives the headline ahead of the body and returns both back as
+  segments, copying the text exactly and attaching a note (category,
+  explanation, neutral alternative) where bias attaches. The page renders
+  the segments, highlighting the noted ones; the headline is annotated in
+  place at the top of the page, and note numbers run from the headline into
+  the body. Clicking a highlight jumps to its margin note.
 - Articles are truncated at 20,000 characters before being sent.
 - Annotations are cached on disk (`cache.py`), keyed by URL: submitting the
   same link again serves the stored result and skips both the fetch and the
