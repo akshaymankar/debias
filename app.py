@@ -7,9 +7,11 @@ wording carries bias are highlighted, numbered, and explained in the margin.
 
 import ipaddress
 import json
+import logging
 import os
 import re
 import socket
+import time
 from html import escape
 from urllib.parse import urlparse
 
@@ -23,6 +25,13 @@ from openai import OpenAI
 load_dotenv()
 # When run from an installed wrapper, also look for .env next to app.py.
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)-5s %(message)s",
+    datefmt="%H:%M:%S",
+)
+log = logging.getLogger("bias-reader")
 
 MAX_ARTICLE_CHARS = 20_000
 REQUEST_TIMEOUT = 25
@@ -109,10 +118,15 @@ def check_url(url):
 
 def fetch_article(url):
     """Download the page and pull the article title and text out of it."""
+    started = time.perf_counter()
     response = requests.get(
         url, headers=HEADERS, timeout=REQUEST_TIMEOUT, allow_redirects=True
     )
     response.raise_for_status()
+    log.info(
+        "Fetched %s: HTTP %d, %d bytes in %.1fs",
+        url, response.status_code, len(response.content), time.perf_counter() - started,
+    )
     text = trafilatura.extract(
         response.text, include_comments=False, include_tables=False
     )
@@ -120,25 +134,53 @@ def fetch_article(url):
         raise ValueError("Could not extract article text from this page.")
     metadata = trafilatura.extract_metadata(response.text)
     title = (metadata.title or "").strip() if metadata else ""
+    log.info("Extracted %d chars of article text (title: %r)", len(text), title)
     return {"title": title, "text": text.strip()[:MAX_ARTICLE_CHARS]}
 
 
 def annotate(text):
-    """Send the article to the Thaura API and parse the annotated segments."""
+    """Send the article to the Thaura API and parse the annotated segments.
+
+    Streams the answer: a long annotated article can take a while, and a
+    non-streaming request that waits too long is cut off by the gateway (504).
+    """
     client = OpenAI(
         api_key=os.environ["THAURA_API_KEY"],
         base_url="https://backend.thaura.ai/v1",
         timeout=API_TIMEOUT,
     )
-    response = client.chat.completions.create(
+    log.info("Sending %d chars to the Thaura API", len(text))
+    started = time.perf_counter()
+    stream = client.chat.completions.create(
         model="thaura",
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": text},
         ],
         response_format={"type": "json_object"},
+        stream=True,
     )
-    return parse_annotation(response.choices[0].message.content)
+    pieces = []
+    usage = None
+    for chunk in stream:
+        if chunk.choices:
+            delta = chunk.choices[0].delta.content
+            if delta:
+                pieces.append(delta)
+        if getattr(chunk, "usage", None):
+            usage = chunk.usage
+    raw = "".join(pieces)
+    elapsed = time.perf_counter() - started
+    if usage:
+        log.info(
+            "API answered in %.1fs (%d tokens in, %d out, %d chars)",
+            elapsed, usage.prompt_tokens, usage.completion_tokens, len(raw),
+        )
+    else:
+        log.info("API answered in %.1fs (%d chars)", elapsed, len(raw))
+    if not raw.strip():
+        raise ValueError("The model returned an empty answer.")
+    return parse_annotation(raw)
 
 
 def parse_annotation(raw):
@@ -217,16 +259,19 @@ def read_route():
         return render_template("index.html", error="Paste a link first.", url=url)
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
+    log.info("Reading %s", url)
     try:
         check_url(url)
         article = fetch_article(url)
     except ValueError as exc:
+        log.warning("Rejected %s: %s", url, exc)
         return render_template("index.html", error=str(exc), url=url)
     except requests.RequestException as exc:
         if exc.response is not None:
             reason = f"The site answered {exc.response.status_code}."
         else:
             reason = "The site refused the connection or timed out."
+        log.warning("Fetch failed for %s: %s", url, exc)
         return render_template(
             "index.html",
             error=f"Couldn't fetch the article: {reason} Some news sites block scrapers.",
@@ -236,12 +281,14 @@ def read_route():
     try:
         result = annotate(article["text"])
     except KeyError:
+        log.warning("No API key configured")
         return render_template(
             "index.html",
             error="No API key found. Export THAURA_API_KEY, or put it in a .env file next to app.py (see README).",
             url=url,
         )
     except ValueError as exc:
+        log.warning("Annotation unusable for %s: %s", url, exc)
         return render_template("index.html", error=str(exc), url=url)
     except Exception as exc:  # API errors, JSON errors
         message = str(getattr(exc, "message", "") or exc)
@@ -251,6 +298,7 @@ def read_route():
             message = "The API balance is too low. Add credit in your account menu under API."
         elif "429" in message:
             message = "Rate limit reached. Wait a moment and try again."
+        log.error("Annotation failed for %s: %s", url, message)
         return render_template("index.html", error=f"Annotation failed: {message}", url=url)
 
     notes = [
@@ -258,6 +306,7 @@ def read_route():
         for i, seg in enumerate(result["segments"])
         if seg["note"]
     ]
+    log.info("Rendered %d segments, %d notes", len(result["segments"]), len(notes))
     return render_template(
         "result.html",
         title=result["title"] or article["title"] or "Untitled article",
