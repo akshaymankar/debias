@@ -137,6 +137,115 @@ body {
   max-width: 36em;
 }
 
+/* ---------- assessment panel ---------- */
+
+.assessment {
+  max-width: 1080px;
+  margin: 0 auto 2.5rem;
+  padding: 1.25rem 1.5rem 1.4rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--pen);
+  background: #fff;
+  border-radius: 2px;
+}
+
+.result-head + .assessment { margin-top: 0; }
+
+.scores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem;
+}
+
+@media (max-width: 760px) {
+  .scores { grid-template-columns: 1fr; gap: 1.4rem; }
+}
+
+.score-name {
+  margin: 0 0 0.2rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.score-line { margin: 0 0 0.4rem; }
+
+.score-num {
+  font-family: var(--serif);
+  font-size: 2rem;
+  font-weight: 600;
+  color: var(--pen);
+  line-height: 1;
+}
+
+.score-of {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  margin-left: 0.15em;
+}
+
+.score-meter {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 0.6rem;
+}
+
+.score-meter span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.score-meter .on { background: var(--pen); }
+.score-meter .off { background: var(--line); }
+
+.score-why {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.counts {
+  margin: 1.5rem 0 0;
+  border-collapse: collapse;
+  max-width: 460px;
+  font-size: 0.85rem;
+}
+
+.counts caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 0.4rem;
+}
+
+.counts th {
+  text-align: left;
+  font-weight: 400;
+  color: var(--ink);
+  padding: 0.22rem 1.5rem 0.22rem 0;
+  border-bottom: 1px dotted var(--line);
+}
+
+.counts td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding: 0.22rem 0;
+  border-bottom: 1px dotted var(--line);
+}
+
+.verdict {
+  margin: 1.4rem 0 0;
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  line-height: 1.6;
+  max-width: 62ch;
+}
+
+.assessment-caveat {
+  margin: 1rem 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
 /* ---------- result page ---------- */
 
 .result-head {

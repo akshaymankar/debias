@@ -64,6 +64,11 @@ leaks into the store.
   place at the top of the page, and note numbers run from the headline into
   the body. Clicking a highlight jumps to its margin note.
 - Articles are truncated at 20,000 characters before being sent.
+- The same call also scores the article against a three-criterion rubric
+  (Rahmung & Sprache, Quellenauswahl, Dargestellte Einseitigkeit, each 0–5,
+  derived from counted metrics). The scores, the counts and a German summary
+  render as the assessment panel above the article. If the model skips the
+  scoring block, the page falls back to the proof sheet alone.
 - Annotations are cached on disk (`cache.py`), keyed by URL: submitting the
   same link again serves the stored result and skips both the fetch and the
   API call. Tick **Analyze again, ignoring the cache** on the form to force a

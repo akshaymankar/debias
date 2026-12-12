@@ -14,6 +14,39 @@
     <p class="origin">Original: <a href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ url }}</a></p>
   </header>
 
+  {% if scoring %}
+  <section class="assessment" aria-label="Bias assessment">
+    <div class="scores">
+      {% for crit in scoring.kriterien %}
+      <div class="score">
+        <p class="score-name">{{ crit.name }}</p>
+        <p class="score-line">
+          <span class="score-num">{{ crit.score }}</span><span class="score-of">/5</span>
+        </p>
+        <div class="score-meter" role="img" aria-label="{{ crit.score }} von 5">
+          {% for i in range(5) %}<span class="{{ 'on' if i < crit.score else 'off' }}"></span>{% endfor %}
+        </div>
+        <p class="score-why">{{ crit.begruendung }}</p>
+      </div>
+      {% endfor %}
+    </div>
+    {% if counts %}
+    <table class="counts">
+      <caption>Zählungen</caption>
+      <tbody>
+        {% for label, value in counts %}
+        <tr><th scope="row">{{ label }}</th><td>{{ value }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    {% if scoring.zusammenfassung %}
+    <p class="verdict">{{ scoring.zusammenfassung }}</p>
+    {% endif %}
+    <p class="assessment-caveat">Maschinelle Einschätzung nach einer Punkteliste (0–5); ein Score ist eine Lesart, kein Urteil.</p>
+  </section>
+  {% endif %}
+
   <main class="proof">
     <article class="article" aria-label="Annotated article">
       {{ article_html }}
