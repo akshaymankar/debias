@@ -161,13 +161,36 @@ body {
   .scores { grid-template-columns: 1fr; gap: 1.4rem; }
 }
 
+/* Each score is a button: collapsed on load, its reasoning opens on
+   click. The counts and verdict appear once any score is open. */
+.score {
+  display: block;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.score:focus-visible {
+  outline: 2px solid var(--pen);
+  outline-offset: 4px;
+}
+
 .score-name {
+  display: block;
   margin: 0 0 0.2rem;
   font-size: 0.85rem;
   font-weight: 600;
 }
 
-.score-line { margin: 0 0 0.4rem; }
+.score:hover .score-name,
+.score:focus-visible .score-name { color: var(--pen); }
+
+.score-line { display: block; margin: 0 0 0.4rem; }
 
 .score-num {
   font-family: var(--serif);
@@ -199,10 +222,17 @@ body {
 .score-meter .off { background: var(--line); }
 
 .score-why {
-  margin: 0;
+  display: block;
+  margin: 0.4rem 0 0;
   font-size: 0.9rem;
   line-height: 1.55;
 }
+
+.score[aria-expanded="false"] .score-why { display: none; }
+
+.assessment-details { display: none; }
+
+.assessment.open .assessment-details { display: block; }
 
 .counts {
   margin: 1.5rem 0 0;

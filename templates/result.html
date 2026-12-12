@@ -18,31 +18,33 @@
   <section class="assessment" aria-label="Bias assessment">
     <div class="scores">
       {% for crit in scoring.kriterien %}
-      <div class="score">
-        <p class="score-name">{{ crit.name }}</p>
-        <p class="score-line">
+      <button class="score" type="button" aria-expanded="false" aria-controls="score-detail-{{ loop.index }}">
+        <span class="score-name">{{ crit.name }}</span>
+        <span class="score-line">
           <span class="score-num">{{ crit.score }}</span><span class="score-of">/5</span>
-        </p>
-        <div class="score-meter" role="img" aria-label="{{ crit.score }} von 5">
+        </span>
+        <span class="score-meter" role="img" aria-label="{{ crit.score }} von 5">
           {% for i in range(5) %}<span class="{{ 'on' if i < crit.score else 'off' }}"></span>{% endfor %}
-        </div>
-        <p class="score-why">{{ crit.begruendung }}</p>
-      </div>
+        </span>
+        <span class="score-why" id="score-detail-{{ loop.index }}">{{ crit.begruendung }}</span>
+      </button>
       {% endfor %}
     </div>
-    {% if counts %}
-    <table class="counts">
-      <caption>Zählungen</caption>
-      <tbody>
-        {% for label, value in counts %}
-        <tr><th scope="row">{{ label }}</th><td>{{ value }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% endif %}
-    {% if scoring.zusammenfassung %}
-    <p class="verdict">{{ scoring.zusammenfassung }}</p>
-    {% endif %}
+    <div class="assessment-details">
+      {% if counts %}
+      <table class="counts">
+        <caption>Zählungen</caption>
+        <tbody>
+          {% for label, value in counts %}
+          <tr><th scope="row">{{ label }}</th><td>{{ value }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      {% if scoring.zusammenfassung %}
+      <p class="verdict">{{ scoring.zusammenfassung }}</p>
+      {% endif %}
+    </div>
     <p class="assessment-caveat">Maschinelle Einschätzung nach einer Punkteliste (0–5); ein Score ist eine Lesart, kein Urteil.</p>
   </section>
   {% endif %}
@@ -81,6 +83,24 @@
         }
       });
     });
+
+    // The assessment opens collapsed: scores only. Clicking a score
+    // reveals its reasoning; the counts and verdict appear once any
+    // score is open.
+    var assessment = document.querySelector(".assessment");
+    if (assessment) {
+      var scoreButtons = assessment.querySelectorAll(".score");
+      scoreButtons.forEach(function (button) {
+        button.addEventListener("click", function () {
+          var open = button.getAttribute("aria-expanded") !== "true";
+          button.setAttribute("aria-expanded", open ? "true" : "false");
+          var anyOpen = Array.prototype.some.call(scoreButtons, function (b) {
+            return b.getAttribute("aria-expanded") === "true";
+          });
+          assessment.classList.toggle("open", anyOpen);
+        });
+      });
+    }
   </script>
 </body>
 </html>
