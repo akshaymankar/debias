@@ -22,6 +22,8 @@ from flask import Flask, render_template, request
 from markupsafe import Markup
 from openai import OpenAI
 
+import cache
+
 load_dotenv()
 # When run from an installed wrapper, also look for .env next to app.py.
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
@@ -252,6 +254,24 @@ def index():
     return render_template("index.html", error=None, url="")
 
 
+def render_result(url, title, segments):
+    """Render the proof-sheet page from annotation segments."""
+    notes = [
+        {"number": i + 1, **seg["note"]}
+        for i, seg in enumerate(segments)
+        if seg["note"]
+    ]
+    log.info("Rendered %d segments, %d notes", len(segments), len(notes))
+    return render_template(
+        "result.html",
+        title=title or "Untitled article",
+        domain=urlparse(url).netloc,
+        article_html=render_annotated(segments),
+        notes=notes,
+        url=url,
+    )
+
+
 @app.route("/read", methods=["POST"])
 def read_route():
     url = (request.form.get("url") or "").strip()
@@ -262,10 +282,19 @@ def read_route():
     log.info("Reading %s", url)
     try:
         check_url(url)
-        article = fetch_article(url)
     except ValueError as exc:
         log.warning("Rejected %s: %s", url, exc)
         return render_template("index.html", error=str(exc), url=url)
+
+    # A cached annotation skips both the fetch and the API call, unless the
+    # reader asked for a fresh analysis.
+    if request.form.get("refresh") != "on":
+        cached = cache.load(url)
+        if cached:
+            return render_result(url, cached.get("title", ""), cached["segments"])
+
+    try:
+        article = fetch_article(url)
     except requests.RequestException as exc:
         if exc.response is not None:
             reason = f"The site answered {exc.response.status_code}."
@@ -301,20 +330,8 @@ def read_route():
         log.error("Annotation failed for %s: %s", url, message)
         return render_template("index.html", error=f"Annotation failed: {message}", url=url)
 
-    notes = [
-        {"number": i + 1, **seg["note"]}
-        for i, seg in enumerate(result["segments"])
-        if seg["note"]
-    ]
-    log.info("Rendered %d segments, %d notes", len(result["segments"]), len(notes))
-    return render_template(
-        "result.html",
-        title=result["title"] or article["title"] or "Untitled article",
-        domain=urlparse(url).netloc,
-        article_html=render_annotated(result["segments"]),
-        notes=notes,
-        url=url,
-    )
+    cache.store(url, result)
+    return render_result(url, result["title"] or article["title"], result["segments"])
 
 
 if __name__ == "__main__":

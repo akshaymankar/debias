@@ -21,6 +21,10 @@
                placeholder="https://example.com/article" autocomplete="off" autofocus required>
         <button type="submit">Read it critically</button>
       </div>
+      <label class="refresh">
+        <input type="checkbox" name="refresh">
+        Analyze again, ignoring the cache
+      </label>
       {% if error %}
       <p class="error" role="alert">{{ error }}</p>
       {% endif %}

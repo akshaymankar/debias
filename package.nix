@@ -13,7 +13,8 @@ stdenv.mkDerivation {
   version = "1.0.0";
 
   # cleanSource drops .git and editor droppings; the filter keeps your .env
-  # (with the API key in it) and virtualenvs out of the Nix store.
+  # (with the API key in it), virtualenvs and the local annotation cache out
+  # of the Nix store.
   src = lib.cleanSourceWith {
     src = lib.cleanSource ./.;
     filter =
@@ -21,7 +22,7 @@ stdenv.mkDerivation {
       let
         base = baseNameOf path;
       in
-      !(type == "directory" && (base == "venv" || base == "__pycache__"))
+      !(type == "directory" && (base == "venv" || base == "__pycache__" || base == "cache"))
       && base != ".env";
   };
 
@@ -36,7 +37,7 @@ stdenv.mkDerivation {
 
     share=$out/share/bias-reader
     mkdir -p $share $out/bin
-    cp -r app.py templates static $share/
+    cp -r app.py cache.py templates static $share/
 
     makeWrapper ${pythonEnv}/bin/python $out/bin/bias-reader \
       --add-flags "$share/app.py"

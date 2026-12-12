@@ -62,6 +62,15 @@ leaks into the store.
   bias attaches. The page renders the segments, highlighting the noted ones;
   clicking a highlight jumps to its margin note.
 - Articles are truncated at 20,000 characters before being sent.
+- Annotations are cached on disk (`cache.py`), keyed by URL: submitting the
+  same link again serves the stored result and skips both the fetch and the
+  API call. Tick **Analyze again, ignoring the cache** on the form to force a
+  fresh analysis. Entries expire after a week.
+
+The cache writes one JSON file per URL under `./cache/` (created on demand).
+Two environment variables change it: `CACHE_DIR` (the directory) and
+`CACHE_TTL_HOURS` (expiry, default 168). Cache write failures are logged and
+otherwise ignored, so the app works fine without a writable cache.
 
 ## Notes and limits
 
